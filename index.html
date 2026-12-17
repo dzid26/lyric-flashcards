@@ -309,8 +309,8 @@ function render() {
   main.innerHTML =
     '<div class="card">' + meterHTML(box) + face + "</div>" +
     '<div class="grade-row">' +
-      '<button type="button" id="btn-unknown" class="' + (viewGrade === "unknown" ? "pressed" : "") + '">✗ Don\'t know yet</button>' +
-      '<button type="button" id="btn-known" class="' + (viewGrade === "known" ? "pressed" : "") + '">✓ I know this</button>' +
+      '<button type="button" id="btn-unknown" class="' + (viewGrade === "unknown" ? "pressed" : "") + '">✗ Hard</button>' +
+      '<button type="button" id="btn-known" class="' + (viewGrade === "known" ? "pressed" : "") + '">✓ Easy</button>' +
     "</div>" +
     '<div class="nav-row">' +
       '<button type="button" id="btn-prev">← Previous</button>' +
@@ -450,7 +450,7 @@ function youtubeId(url) {
 }
 
 function playIcon(card) {
-  return (clipPhase === "playing" && clipCardKey === cardKey(card)) ? "❚❚" : "▶";
+  return (clipPhase === "playing" && clipCardKey === cardKey(card)) ? "■" : "▶";
 }
 function refreshPlayIcons() {
   document.querySelectorAll("[data-play]").forEach((btn) => {
@@ -493,14 +493,11 @@ function loadYouTubeAPI() {
 function toggleClip(card) {
   if (!youtubeId(card.youtubeUrl)) return;
   if (clipCardKey === cardKey(card) && clipPhase === "playing") {
+    // Stop: pause and reset, so next play restarts the clip from the timestamp.
     ytPlayer.pauseVideo();
-    clipPhase = "paused";
-    refreshPlayIcons();
-    return;
-  }
-  if (clipCardKey === cardKey(card) && clipPhase === "paused" && ytReady) {
-    ytPlayer.playVideo();
-    clipPhase = "playing";
+    clipPhase = "idle";
+    clipCardKey = null;
+    stopClipTimer();
     refreshPlayIcons();
     return;
   }

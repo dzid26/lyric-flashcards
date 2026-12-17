@@ -85,7 +85,7 @@ stored in your browser only.
 
 - **Show translation** counts as "don't know" for that card.
 - **Next card** just moves on — no effect on statistics.
-- **✗ Don't know yet / ✓ I know this** grade explicitly and override the
+- **✗ Hard / ✓ Easy** grade explicitly and override the
   peek grade. Nothing double-counts.
 - Each card has a level (the 5-bar meter): known moves it up one bar,
   don't-know resets it to empty, 5 bars is mastered.
