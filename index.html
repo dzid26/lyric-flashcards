@@ -449,6 +449,7 @@ let clipCardKey = null;   // card whose clip is loaded
 let loadedVideoId = null; // video currently loaded in the player (never reload it)
 let clipEnd = 0;
 let clipPhase = "idle";   // idle | playing | paused
+let clipActive = false;   // true only during the timed clip; manual playback after is unlimited
 let clipTimer = null;
 
 function youtubeId(url) {
@@ -481,12 +482,12 @@ window.onYouTubeIframeAPIReady = function () {
       onStateChange: (e) => {
         if (e.data === YT.PlayerState.PLAYING) {
           clipPhase = "playing";
-          startClipTimer();
+          if (clipActive) startClipTimer();
         } else if (e.data === YT.PlayerState.PAUSED) {
           if (clipPhase === "playing") clipPhase = "paused";
           stopClipTimer();
         } else if (e.data === YT.PlayerState.ENDED) {
-          clipPhase = "idle"; clipCardKey = null; stopClipTimer();
+          clipPhase = "idle"; clipActive = false; stopClipTimer();
         }
         refreshPlayIcons();
       }
@@ -506,6 +507,7 @@ function toggleClip(card) {
     // Stop: pause and reset, so next play restarts the clip from the timestamp.
     ytPlayer.pauseVideo();
     clipPhase = "idle";
+    clipActive = false;
     clipCardKey = null;
     stopClipTimer();
     refreshPlayIcons();
@@ -518,6 +520,7 @@ function toggleClip(card) {
 function startClip(card) {
   const start = Number(card.timestampSec) || 0;
   clipCardKey = cardKey(card);
+  clipActive = true;
   clipEnd = start + CLIP_SECONDS;
   document.getElementById("yt-wrap").classList.remove("empty");
   const vid = youtubeId(card.youtubeUrl);
@@ -538,10 +541,10 @@ function startClipTimer() {
   stopClipTimer();
   clipTimer = setInterval(() => {
     if (!ytPlayer || clipPhase !== "playing") return;
-    if (ytPlayer.getCurrentTime && ytPlayer.getCurrentTime() >= clipEnd) {
+    if (clipActive && ytPlayer.getCurrentTime && ytPlayer.getCurrentTime() >= clipEnd) {
       ytPlayer.pauseVideo();
       clipPhase = "idle";
-      clipCardKey = null;
+      clipActive = false;
       stopClipTimer();
       refreshPlayIcons();
     }
@@ -550,7 +553,7 @@ function startClipTimer() {
 function stopClipTimer() { if (clipTimer) { clearInterval(clipTimer); clipTimer = null; } }
 function stopClip() {
   if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
-  clipPhase = "idle"; clipCardKey = null; pendingClip = null;
+  clipPhase = "idle"; clipActive = false; clipCardKey = null; pendingClip = null;
   stopClipTimer();
 }
 
