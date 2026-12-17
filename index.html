@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lyric Flashcards</title>
+<style>
+  :root{
+    --bg:#f4f4f2; --card:#ffffff; --text:#16181d; --muted:#6b7280;
+    --border:#e2e2dc; --green:#1db954; --green-dark:#148a3c;
+    --pink:#fde8ee; --pink-text:#b4234d; --mint:#e2f6e9; --mint-text:#11713a;
+    --bar-empty:#d8d8d0; --input:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121316; --card:#1d1f24; --text:#f2f2ee; --muted:#9aa0aa;
+      --border:#2e3138; --pink:#3a1f28; --pink-text:#ff8fab;
+      --mint:#173325; --mint-text:#5fd68f; --bar-empty:#3a3d44; --input:#26282e;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    max-width:560px; margin:0 auto; padding:10px 12px 76px;
+  }
+  button{font:inherit; cursor:pointer; color:inherit}
+  .stats{
+    display:flex; justify-content:space-between; gap:8px;
+    font-size:13px; color:var(--muted); padding:2px 2px 6px; white-space:nowrap;
+  }
+  .song-title{
+    font-size:14px; font-weight:600; padding:0 2px 8px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #deck-row{display:none; padding:0 2px 8px}
+  #deck-row select{
+    font:inherit; font-size:14px; padding:6px 8px; border-radius:8px;
+    border:1px solid var(--border); background:var(--input); color:var(--text);
+    max-width:100%;
+  }
+  .card{
+    position:relative; background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:18px 16px 14px;
+  }
+  .meter{position:absolute; top:14px; right:14px; display:flex; align-items:flex-end; gap:2px}
+  .meter i{display:block; width:4px; border-radius:2px; background:var(--bar-empty)}
+  .meter i.on{background:var(--green-dark)}
+  .meter i:nth-child(1){height:5px}.meter i:nth-child(2){height:8px}
+  .meter i:nth-child(3){height:11px}.meter i:nth-child(4){height:14px}
+  .meter i:nth-child(5){height:17px}
+  .phrase-row{display:flex; align-items:center; gap:12px; padding-right:34px}
+  .phrase{flex:1; font-size:26px; font-weight:700; line-height:1.25; margin:6px 0}
+  .play-btn{
+    flex:0 0 auto; width:56px; height:56px; border-radius:50%; border:none;
+    background:var(--green); color:#fff; font-size:22px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.18);
+  }
+  .play-btn:active{transform:scale(.96)}
+  .play-btn[disabled]{opacity:.35; box-shadow:none}
+  .play-btn.small{width:40px;height:40px;font-size:16px}
+  .face-row{display:flex; gap:10px; margin-top:14px}
+  .face-row button{
+    flex:1; padding:12px 8px; border-radius:12px; font-weight:600;
+    border:1px solid var(--border); background:var(--bg);
+  }
+  .translation{font-size:19px; margin:14px 0 4px}
+  .polish{font-size:16px; color:var(--muted); margin:0 0 12px}
+  .label{font-size:11px; letter-spacing:.12em; color:var(--muted); margin:14px 0 4px}
+  .breakdown,.note{font-size:15px; line-height:1.45; margin:0}
+  .note{margin-top:10px}
+  .grade-row{display:flex; gap:10px; margin-top:12px}
+  .grade-row button{
+    flex:1; padding:15px 8px; border-radius:12px; border:none;
+    font-size:16px; font-weight:700;
+  }
+  #btn-unknown{background:var(--pink); color:var(--pink-text)}
+  #btn-known{background:var(--mint); color:var(--mint-text)}
+  .grade-row button.pressed{outline:2px solid currentColor; outline-offset:-2px}
+  .nav-row{display:flex; justify-content:space-between; margin-top:10px}
+  .nav-row button{
+    background:none; border:none; color:var(--muted); font-size:14px; padding:8px 6px;
+  }
+  #yt-wrap{margin-top:12px; border-radius:12px; overflow:hidden; background:#000}
+  #yt-wrap iframe{display:block; width:100%; height:180px; border:0}
+  #yt-wrap.empty{display:none}
+  .spotify{margin-top:12px}
+  .spotify iframe{display:block; width:100%; height:152px; border:0; border-radius:12px}
+  .spotify-row{display:flex; justify-content:flex-end; margin-top:6px}
+  .spotify-row a{color:var(--muted); font-size:14px; text-decoration:none; padding:6px 2px}
+  .bottom-bar{
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    background:var(--card); border-top:1px solid var(--border);
+    display:flex; justify-content:space-around;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  .bottom-bar button{
+    background:none; border:none; font-size:15px; font-weight:600;
+    padding:8px 18px; border-radius:10px;
+  }
+  .overlay{
+    position:fixed; inset:0; z-index:30; background:var(--bg);
+    overflow-y:auto; display:none; padding:12px 12px 40px;
+    max-width:560px; margin:0 auto;
+  }
+  .overlay.open{display:block}
+  .overlay-head{
+    display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:-12px; background:var(--bg); padding:12px 0 8px; z-index:1;
+  }
+  .overlay-head h2{font-size:18px; margin:0}
+  .overlay-head button{
+    background:none; border:none; font-size:22px; padding:4px 10px; color:var(--muted);
+  }
+  .legend{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); padding:2px 0 10px}
+  .legend .meter{position:static}
+  .group-title{font-size:14px; font-weight:700; margin:16px 0 6px}
+  .song-row{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:10px 12px; margin-bottom:8px;
+  }
+  .song-row .row-phrase{flex:1; font-size:15px; line-height:1.3}
+  .song-row .meter{position:static; flex:0 0 auto}
+  .song-row.current{outline:2px solid var(--green); outline-offset:-2px}
+  form.add{display:flex; flex-direction:column; gap:10px; margin-top:6px}
+  form.add label{font-size:13px; color:var(--muted); display:flex; flex-direction:column; gap:4px}
+  form.add input,form.add textarea{
+    font:inherit; font-size:16px; padding:10px; border-radius:10px;
+    border:1px solid var(--border); background:var(--input); color:var(--text);
+  }
+  form.add button[type=submit]{
+    padding:14px; border:none; border-radius:12px; font-weight:700;
+    background:var(--green); color:#fff; font-size:16px; margin-top:4px;
+  }
+  .empty-msg{color:var(--muted); font-size:15px; padding:20px 2px}
+</style>
+</head>
+<body>
+
+<div class="stats">
+  <span id="stats-left"></span>
+  <span id="stats-right"></span>
+</div>
+<div class="song-title" id="song-title"></div>
+<div id="deck-row"><select id="deck-select" aria-label="Deck"></select></div>
+
+<main id="main"></main>
+
+<div id="yt-wrap" class="empty"><div id="yt-player"></div></div>
+
+<section class="spotify" id="spotify-section">
+  <div id="spotify-embed"></div>
+  <div class="spotify-row"><a id="spotify-open" href="#" target="_blank" rel="noopener">Open in Spotify</a></div>
+</section>
+
+<nav class="bottom-bar">
+  <button id="btn-songs" type="button">☰ Songs</button>
+  <button id="btn-shuffle" type="button">Shuffle</button>
+  <button id="btn-add" type="button">+ Add</button>
+</nav>
+
+<div class="overlay" id="songs-overlay">
+  <div class="overlay-head"><h2>Songs</h2><button type="button" data-close aria-label="Close">✕</button></div>
+  <div class="legend"><span>new</span><span class="meter" id="legend-empty"></span><span>→</span><span class="meter" id="legend-full"></span><span>mastered</span></div>
+  <div id="songs-list"></div>
+</div>
+
+<div class="overlay" id="add-overlay">
+  <div class="overlay-head"><h2>Add card</h2><button type="button" data-close aria-label="Close">✕</button></div>
+  <form class="add" id="add-form">
+    <label>Phrase<input name="phrase" required></label>
+    <label>Translation<input name="translation"></label>
+    <label>Polish<input name="polish"></label>
+    <label>Word by word<textarea name="breakdown" rows="2"></textarea></label>
+    <label>Artist<input name="artist"></label>
+    <label>Song<input name="song"></label>
+    <label>Timestamp (seconds)<input name="timestampSec" type="number" min="0" step="1" value="0"></label>
+    <label>YouTube URL<input name="youtubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=…"></label>
+    <label>Spotify URL<input name="spotifyUrl" type="url" placeholder="https://open.spotify.com/track/…"></label>
+    <button type="submit">Add</button>
+  </form>
+</div>
+
+<script>
+"use strict";
+const PROGRESS_KEY = "lyric-flashcards-progress-v1";
+const CUSTOM_KEY = "lyric-flashcards-custom-v1";
+const CLIP_SECONDS = 10;
+
+let allCards = [];        // every loaded card, tagged with deckFile/deckName
+let deckFiles = [];       // [{file,name}]
+let order = [];           // indices into allCards, current study order
+let pos = 0;
+let shown = false;        // translation face visible
+let viewGrade = null;     // null | "known" | "unknown" for current view
+let viewPrevBox = 0;      // box before a peek grade, for override correction
+let session = { known: 0, unknown: 0 };
+let progress = loadJSON(PROGRESS_KEY, {});
+
+function loadJSON(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+  catch (e) { return fallback; }
+}
+function saveJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+function cardKey(card) { return card.deckFile + "::" + card.phrase; }
+function cardProgress(card) {
+  return progress[cardKey(card)] || { box: 0, known: 0, unknown: 0, lastReviewed: null };
+}
+function currentCard() { return order.length ? allCards[order[pos]] : null; }
+
+function meterHTML(box) {
+  let bars = "";
+  for (let i = 1; i <= 5; i++) bars += '<i class="' + (i <= box ? "on" : "") + '"></i>';
+  return '<span class="meter" role="img" aria-label="Level ' + box + ' of 5" title="Level ' + box + ' of 5">' + bars + "</span>";
+}
+
+async function loadDecks() {
+  const manifest = await (await fetch("decks/index.json")).json();
+  deckFiles = manifest.decks || [];
+  const loaded = await Promise.all(deckFiles.map(async (d) => {
+    const data = await (await fetch("decks/" + d.file)).json();
+    return (data.cards || []).map((c) => Object.assign({}, c, {
+      deckFile: d.file, deckName: data.name || d.name || d.file
+    }));
+  }));
+  allCards = loaded.flat();
+  const custom = loadJSON(CUSTOM_KEY, []);
+  custom.forEach((c) => allCards.push(Object.assign({}, c, {
+    deckFile: "custom", deckName: "My cards"
+  })));
+  buildDeckSelect();
+  applyDeckFilter("");
+}
+
+function buildDeckSelect() {
+  const row = document.getElementById("deck-row");
+  const names = [...new Set(allCards.map((c) => c.deckFile))];
+  if (names.length < 2) { row.style.display = "none"; return; }
+  row.style.display = "block";
+  const sel = document.getElementById("deck-select");
+  sel.innerHTML = '<option value="">All decks</option>' + names.map((f) => {
+    const card = allCards.find((c) => c.deckFile === f);
+    return '<option value="' + esc(f) + '">' + esc(card.deckName) + "</option>";
+  }).join("");
+  sel.onchange = () => applyDeckFilter(sel.value);
+}
+
+function applyDeckFilter(deckFile) {
+  order = allCards
+    .map((c, i) => i)
+    .filter((i) => !deckFile || allCards[i].deckFile === deckFile);
+  pos = 0;
+  resetView();
+  render();
+}
+
+function resetView() { shown = false; viewGrade = null; }
+
+function render() {
+  const card = currentCard();
+  const main = document.getElementById("main");
+  renderStats();
+  if (!card) {
+    document.getElementById("song-title").textContent = "";
+    main.innerHTML = '<div class="empty-msg">No cards.</div>';
+    document.getElementById("spotify-section").style.display = "none";
+    return;
+  }
+  document.getElementById("song-title").textContent =
+    [card.artist, card.song].filter(Boolean).join(" — ");
+  const box = cardProgress(card).box;
+  const hasVideo = !!youtubeId(card.youtubeUrl);
+  const playBtn = '<button type="button" class="play-btn" data-play="main" ' +
+    (hasVideo ? "" : "disabled") + ' aria-label="' + (hasVideo ? "Play verse" : "No video") + '">' +
+    playIcon(card) + "</button>";
+
+  let face = "";
+  if (!shown) {
+    face =
+      '<div class="phrase-row"><div class="phrase">' + esc(card.phrase) + "</div>" + playBtn + "</div>" +
+      '<div class="face-row">' +
+        '<button type="button" id="btn-show">Show translation</button>' +
+        '<button type="button" id="btn-next">Next card →</button>' +
+      "</div>";
+  } else {
+    face =
+      '<div class="phrase-row"><div class="phrase">' + esc(card.phrase) + "</div>" + playBtn + "</div>" +
+      (card.translation ? '<p class="translation">' + esc(card.translation) + "</p>" : "") +
+      (card.polish ? '<p class="polish">' + esc(card.polish) + "</p>" : "") +
+      (card.breakdown ? '<div class="label">WORD BY WORD</div><p class="breakdown">' + esc(card.breakdown) + "</p>" : "") +
+      (card.slang ? '<p class="note">' + esc(card.slang) + "</p>" : "") +
+      (card.brpt ? '<p class="note">' + esc(card.brpt) + "</p>" : "") +
+      '<div class="face-row">' +
+        '<button type="button" id="btn-hide">Hide translation</button>' +
+        '<button type="button" id="btn-next">Next card →</button>' +
+      "</div>";
+  }
+
+  main.innerHTML =
+    '<div class="card">' + meterHTML(box) + face + "</div>" +
+    '<div class="grade-row">' +
+      '<button type="button" id="btn-unknown" class="' + (viewGrade === "unknown" ? "pressed" : "") + '">✗ Don\'t know yet</button>' +
+      '<button type="button" id="btn-known" class="' + (viewGrade === "known" ? "pressed" : "") + '">✓ I know this</button>' +
+    "</div>" +
+    '<div class="nav-row">' +
+      '<button type="button" id="btn-prev">← Previous</button>' +
+      '<button type="button" id="btn-skip">Skip →</button>' +
+      '<button type="button" id="btn-reset">Reset progress</button>' +
+    "</div>";
+
+  main.querySelector("[data-play]").addEventListener("click", () => toggleClip(card));
+  const show = document.getElementById("btn-show");
+  if (show) show.addEventListener("click", showTranslation);
+  const hide = document.getElementById("btn-hide");
+  if (hide) hide.addEventListener("click", () => { shown = false; render(); });
+  document.getElementById("btn-next").addEventListener("click", () => advance(1));
+  document.getElementById("btn-unknown").addEventListener("click", () => gradeExplicit("unknown"));
+  document.getElementById("btn-known").addEventListener("click", () => gradeExplicit("known"));
+  document.getElementById("btn-prev").addEventListener("click", () => advance(-1));
+  document.getElementById("btn-skip").addEventListener("click", () => advance(1));
+  document.getElementById("btn-reset").addEventListener("click", resetProgress);
+  renderSpotify(card);
+}
+
+function renderStats() {
+  const cards = order.map((i) => allCards[i]);
+  const mastered = cards.filter((c) => cardProgress(c).box >= 5).length;
+  const learning = cards.filter((c) => {
+    const b = cardProgress(c).box; return b > 0 && b < 5;
+  }).length;
+  document.getElementById("stats-left").textContent =
+    mastered + "/" + cards.length + " mastered · " + learning + " learning";
+  document.getElementById("stats-right").textContent = cards.length
+    ? (pos + 1) + "/" + cards.length + " · " + session.known + "✓/" + session.unknown + "✗"
+    : "";
+}
+
+let lastSpotifyId = null;
+function renderSpotify(card) {
+  const section = document.getElementById("spotify-section");
+  const id = spotifyId(card.spotifyUrl);
+  if (!id) { section.style.display = "none"; lastSpotifyId = null; return; }
+  section.style.display = "";
+  document.getElementById("spotify-open").href = card.spotifyUrl;
+  if (id !== lastSpotifyId) {
+    lastSpotifyId = id;
+    document.getElementById("spotify-embed").innerHTML =
+      '<iframe title="Spotify" loading="lazy" allow="encrypted-media" ' +
+      'src="https://open.spotify.com/embed/track/' + esc(id) + '"></iframe>';
+  }
+}
+function spotifyId(url) {
+  const m = String(url || "").match(/track\/([A-Za-z0-9]+)/);
+  return m ? m[1] : null;
+}
+
+// ---- grading ----
+function recordGrade(card, grade, prevBox) {
+  const key = cardKey(card);
+  const p = cardProgress(card);
+  if (grade === "known") {
+    p.known += 1;
+    p.box = Math.min(5, (prevBox == null ? p.box : prevBox) + 1);
+  } else {
+    p.unknown += 1;
+    p.box = 0;
+  }
+  p.lastReviewed = new Date().toISOString();
+  progress[key] = p;
+  saveJSON(PROGRESS_KEY, progress);
+}
+
+function showTranslation() {
+  const card = currentCard();
+  if (!card) return;
+  if (viewGrade === null) {
+    viewPrevBox = cardProgress(card).box;
+    recordGrade(card, "unknown");
+    session.unknown += 1;
+    viewGrade = "unknown";
+  }
+  shown = true;
+  render();
+}
+
+function gradeExplicit(grade) {
+  const card = currentCard();
+  if (!card) return;
+  if (viewGrade === grade) {
+    // Already recorded this view (e.g. peek = don't know): no double count.
+  } else if (viewGrade === "unknown" && grade === "known") {
+    // Override the peek grade: undo its unknown count, record known once.
+    const p = cardProgress(card);
+    p.unknown = Math.max(0, p.unknown - 1);
+    progress[cardKey(card)] = p;
+    session.unknown = Math.max(0, session.unknown - 1);
+    recordGrade(card, "known", viewPrevBox);
+    session.known += 1;
+  } else {
+    recordGrade(card, grade);
+    session[grade] += 1;
+  }
+  viewGrade = grade;
+  advance(1);
+}
+
+function advance(step) {
+  if (!order.length) return;
+  stopClip();
+  pos = (pos + step + order.length) % order.length;
+  resetView();
+  render();
+}
+
+function resetProgress() {
+  if (!confirm("Reset progress?")) return;
+  progress = {};
+  saveJSON(PROGRESS_KEY, progress);
+  session = { known: 0, unknown: 0 };
+  resetView();
+  render();
+}
+
+// ---- YouTube verse clip ----
+let ytPlayer = null;
+let ytReady = false;
+let pendingClip = null;   // card waiting for the player to be ready
+let clipCardKey = null;   // card whose clip is loaded
+let clipEnd = 0;
+let clipPhase = "idle";   // idle | playing | paused
+let clipTimer = null;
+
+function youtubeId(url) {
+  const s = String(url || "");
+  let m = s.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+  if (m) return m[1];
+  m = s.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : null;
+}
+
+function playIcon(card) {
+  return (clipPhase === "playing" && clipCardKey === cardKey(card)) ? "❚❚" : "▶";
+}
+function refreshPlayIcons() {
+  document.querySelectorAll("[data-play]").forEach((btn) => {
+    const card = btn._card || currentCard();
+    if (card) btn.textContent = playIcon(card);
+  });
+}
+
+window.onYouTubeIframeAPIReady = function () {
+  ytPlayer = new YT.Player("yt-player", {
+    width: "100%", height: "180",
+    playerVars: { playsinline: 1, rel: 0 },
+    events: {
+      onReady: () => {
+        ytReady = true;
+        if (pendingClip) { const c = pendingClip; pendingClip = null; startClip(c); }
+      },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.PLAYING) {
+          clipPhase = "playing";
+          startClipTimer();
+        } else if (e.data === YT.PlayerState.PAUSED) {
+          if (clipPhase === "playing") clipPhase = "paused";
+          stopClipTimer();
+        } else if (e.data === YT.PlayerState.ENDED) {
+          clipPhase = "idle"; clipCardKey = null; stopClipTimer();
+        }
+        refreshPlayIcons();
+      }
+    }
+  });
+};
+
+function loadYouTubeAPI() {
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
+}
+
+function toggleClip(card) {
+  if (!youtubeId(card.youtubeUrl)) return;
+  if (clipCardKey === cardKey(card) && clipPhase === "playing") {
+    ytPlayer.pauseVideo();
+    clipPhase = "paused";
+    refreshPlayIcons();
+    return;
+  }
+  if (clipCardKey === cardKey(card) && clipPhase === "paused" && ytReady) {
+    ytPlayer.playVideo();
+    clipPhase = "playing";
+    refreshPlayIcons();
+    return;
+  }
+  if (!ytReady) { pendingClip = card; clipCardKey = cardKey(card); return; }
+  startClip(card);
+}
+
+function startClip(card) {
+  const start = Number(card.timestampSec) || 0;
+  clipCardKey = cardKey(card);
+  clipEnd = start + CLIP_SECONDS;
+  document.getElementById("yt-wrap").classList.remove("empty");
+  ytPlayer.loadVideoById({ videoId: youtubeId(card.youtubeUrl), startSeconds: start });
+  clipPhase = "playing";
+  refreshPlayIcons();
+}
+
+function startClipTimer() {
+  stopClipTimer();
+  clipTimer = setInterval(() => {
+    if (!ytPlayer || clipPhase !== "playing") return;
+    if (ytPlayer.getCurrentTime && ytPlayer.getCurrentTime() >= clipEnd) {
+      ytPlayer.pauseVideo();
+      clipPhase = "idle";
+      clipCardKey = null;
+      stopClipTimer();
+      refreshPlayIcons();
+    }
+  }, 200);
+}
+function stopClipTimer() { if (clipTimer) { clearInterval(clipTimer); clipTimer = null; } }
+function stopClip() {
+  if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+  clipPhase = "idle"; clipCardKey = null; pendingClip = null;
+  stopClipTimer();
+}
+
+// ---- Songs list ----
+function renderSongs() {
+  document.getElementById("legend-empty").outerHTML =
+    meterHTML(0).replace('class="meter"', 'class="meter" id="legend-empty"');
+  document.getElementById("legend-full").outerHTML =
+    meterHTML(5).replace('class="meter"', 'class="meter" id="legend-full"');
+  const list = document.getElementById("songs-list");
+  const groups = new Map();
+  order.forEach((idx, orderPos) => {
+    const card = allCards[idx];
+    const g = [card.artist, card.song].filter(Boolean).join(" — ") || card.deckName;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push({ card, orderPos });
+  });
+  list.innerHTML = "";
+  groups.forEach((rows, title) => {
+    const h = document.createElement("div");
+    h.className = "group-title";
+    h.textContent = title;
+    list.appendChild(h);
+    rows.forEach(({ card, orderPos }) => {
+      const row = document.createElement("div");
+      row.className = "song-row" + (orderPos === pos ? " current" : "");
+      row.innerHTML =
+        '<span class="row-phrase">' + esc(card.phrase) + "</span>" +
+        meterHTML(cardProgress(card).box) +
+        '<button type="button" class="play-btn small" data-play="row" ' +
+        (youtubeId(card.youtubeUrl) ? "" : "disabled") +
+        ' aria-label="Play verse">' + playIcon(card) + "</button>";
+      const btn = row.querySelector("[data-play]");
+      btn._card = card;
+      btn.addEventListener("click", (e) => { e.stopPropagation(); toggleClip(card); });
+      row.addEventListener("click", () => {
+        stopClip();
+        pos = orderPos;
+        resetView();
+        closeOverlays();
+        render();
+        window.scrollTo(0, 0);
+      });
+      list.appendChild(row);
+    });
+  });
+}
+
+// ---- overlays / bottom bar ----
+function closeOverlays() {
+  document.querySelectorAll(".overlay").forEach((o) => o.classList.remove("open"));
+}
+document.querySelectorAll("[data-close]").forEach((b) =>
+  b.addEventListener("click", closeOverlays));
+document.getElementById("btn-songs").addEventListener("click", () => {
+  renderSongs();
+  document.getElementById("songs-overlay").classList.add("open");
+});
+document.getElementById("btn-add").addEventListener("click", () => {
+  document.getElementById("add-overlay").classList.add("open");
+});
+document.getElementById("btn-shuffle").addEventListener("click", () => {
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  pos = 0;
+  resetView();
+  stopClip();
+  render();
+});
+
+document.getElementById("add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const card = {
+    phrase: String(f.get("phrase") || "").trim(),
+    translation: String(f.get("translation") || "").trim(),
+    polish: String(f.get("polish") || "").trim(),
+    breakdown: String(f.get("breakdown") || "").trim(),
+    slang: "", brpt: "",
+    artist: String(f.get("artist") || "").trim(),
+    song: String(f.get("song") || "").trim(),
+    timestampSec: Number(f.get("timestampSec")) || 0,
+    youtubeUrl: String(f.get("youtubeUrl") || "").trim(),
+    spotifyUrl: String(f.get("spotifyUrl") || "").trim(),
+    sourceUrl: ""
+  };
+  if (!card.phrase) return;
+  const custom = loadJSON(CUSTOM_KEY, []);
+  custom.push(card);
+  saveJSON(CUSTOM_KEY, custom);
+  allCards.push(Object.assign({}, card, { deckFile: "custom", deckName: "My cards" }));
+  buildDeckSelect();
+  const sel = document.getElementById("deck-select");
+  if (sel && sel.value && sel.value !== "custom") sel.value = "";
+  applyDeckFilter(sel ? sel.value : "");
+  pos = order.indexOf(allCards.length - 1);
+  if (pos < 0) pos = 0;
+  resetView();
+  closeOverlays();
+  e.target.reset();
+  render();
+});
+
+// ---- init ----
+loadYouTubeAPI();
+loadDecks().catch(() => {
+  document.getElementById("main").innerHTML =
+    '<div class="empty-msg">No cards loaded.</div>';
+});
+</script>
+</body>
+</html>
