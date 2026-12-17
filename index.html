@@ -78,6 +78,7 @@
   }
   #btn-unknown{background:var(--pink); color:var(--pink-text)}
   #btn-known{background:var(--mint); color:var(--mint-text)}
+  #btn-okay{background:var(--card); color:var(--text); border:1px solid var(--border)}
   .grade-row button.pressed{outline:2px solid currentColor; outline-offset:-2px}
   .nav-row{display:flex; justify-content:space-between; margin-top:10px}
   .nav-row button{
@@ -197,7 +198,7 @@ let deckFiles = [];       // [{file,name}]
 let order = [];           // indices into allCards, current study order
 let pos = 0;
 let shown = false;        // translation face visible
-let viewGrade = null;     // null | "known" | "unknown" for current view
+let viewGrade = null;     // null | "hard" | "okay" | "easy" for current view
 let viewPrevBox = 0;      // box before a peek grade, for override correction
 let session = { known: 0, unknown: 0 };
 let progress = loadJSON(PROGRESS_KEY, {});
@@ -316,8 +317,9 @@ function render() {
   main.innerHTML =
     '<div class="card">' + meterHTML(box) + face + "</div>" +
     '<div class="grade-row">' +
-      '<button type="button" id="btn-unknown" class="' + (viewGrade === "unknown" ? "pressed" : "") + '">✗ Hard</button>' +
-      '<button type="button" id="btn-known" class="' + (viewGrade === "known" ? "pressed" : "") + '">✓ Easy</button>' +
+      '<button type="button" id="btn-unknown" class="' + (viewGrade === "hard" ? "pressed" : "") + '">✗ Hard</button>' +
+      '<button type="button" id="btn-okay" class="' + (viewGrade === "okay" ? "pressed" : "") + '">Okay</button>' +
+      '<button type="button" id="btn-known" class="' + (viewGrade === "easy" ? "pressed" : "") + '">✓ Easy</button>' +
     "</div>" +
     '<div class="nav-row">' +
       '<button type="button" id="btn-prev">← Previous</button>' +
@@ -331,8 +333,9 @@ function render() {
   const hide = document.getElementById("btn-hide");
   if (hide) hide.addEventListener("click", () => { shown = false; render(); });
   document.getElementById("btn-next").addEventListener("click", () => advance(1));
-  document.getElementById("btn-unknown").addEventListener("click", () => gradeExplicit("unknown"));
-  document.getElementById("btn-known").addEventListener("click", () => gradeExplicit("known"));
+  document.getElementById("btn-unknown").addEventListener("click", () => gradeExplicit("hard"));
+  document.getElementById("btn-okay").addEventListener("click", () => gradeExplicit("okay"));
+  document.getElementById("btn-known").addEventListener("click", () => gradeExplicit("easy"));
   document.getElementById("btn-prev").addEventListener("click", () => advance(-1));
   document.getElementById("btn-skip").addEventListener("click", () => advance(1));
   document.getElementById("btn-reset").addEventListener("click", resetProgress);
@@ -375,9 +378,9 @@ function spotifyId(url) {
 function recordGrade(card, grade, prevBox) {
   const key = cardKey(card);
   const p = cardProgress(card);
-  if (grade === "known") {
+  if (grade === "okay" || grade === "easy") {
     p.known += 1;
-    p.box = Math.min(5, (prevBox == null ? p.box : prevBox) + 1);
+    p.box = Math.min(5, (prevBox == null ? p.box : prevBox) + (grade === "easy" ? 2 : 1));
   } else {
     p.unknown += 1;
     p.box = 0;
@@ -392,9 +395,9 @@ function showTranslation() {
   if (!card) return;
   if (viewGrade === null) {
     viewPrevBox = cardProgress(card).box;
-    recordGrade(card, "unknown");
+    recordGrade(card, "hard");
     session.unknown += 1;
-    viewGrade = "unknown";
+    viewGrade = "hard";
   }
   shown = true;
   render();
@@ -405,17 +408,17 @@ function gradeExplicit(grade) {
   if (!card) return;
   if (viewGrade === grade) {
     // Already recorded this view (e.g. peek = don't know): no double count.
-  } else if (viewGrade === "unknown" && grade === "known") {
+  } else if (viewGrade === "hard" && grade !== "hard") {
     // Override the peek grade: undo its unknown count, record known once.
     const p = cardProgress(card);
     p.unknown = Math.max(0, p.unknown - 1);
     progress[cardKey(card)] = p;
     session.unknown = Math.max(0, session.unknown - 1);
-    recordGrade(card, "known", viewPrevBox);
+    recordGrade(card, grade, viewPrevBox);
     session.known += 1;
   } else {
     recordGrade(card, grade);
-    session[grade] += 1;
+    session[grade === "hard" ? "unknown" : "known"] += 1;
   }
   viewGrade = grade;
   advance(1);
