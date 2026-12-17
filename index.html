@@ -436,6 +436,7 @@ let ytPlayer = null;
 let ytReady = false;
 let pendingClip = null;   // card waiting for the player to be ready
 let clipCardKey = null;   // card whose clip is loaded
+let loadedVideoId = null; // video currently loaded in the player (never reload it)
 let clipEnd = 0;
 let clipPhase = "idle";   // idle | playing | paused
 let clipTimer = null;
@@ -512,7 +513,16 @@ function startClip(card) {
   clipCardKey = cardKey(card);
   clipEnd = start + CLIP_SECONDS;
   document.getElementById("yt-wrap").classList.remove("empty");
-  ytPlayer.loadVideoById({ videoId: youtubeId(card.youtubeUrl), startSeconds: start });
+  const vid = youtubeId(card.youtubeUrl);
+  if (vid === loadedVideoId) {
+    // Same video already loaded: seek within it instead of reloading.
+    // Reloading (loadVideoById) restarts the embed and can trigger a fresh ad.
+    ytPlayer.seekTo(start, true);
+    ytPlayer.playVideo();
+  } else {
+    loadedVideoId = vid;
+    ytPlayer.loadVideoById({ videoId: vid, startSeconds: start });
+  }
   clipPhase = "playing";
   refreshPlayIcons();
 }
